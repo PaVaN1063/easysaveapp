@@ -57,7 +57,7 @@ test("policy pages open without a login", async () => {
 });
 
 test("login", async () => {
-  assert.match(await (await fetch(`${BASE}/login`)).text(), /Hint: (<!-- -->)?sample/);
+  assert.match(await (await fetch(`${BASE}/login`)).text(), /<details class="hint">.*Hint<\/summary><p>sample<\/p>/);
   assert.equal((await post("/api/login", { password: "wrong" }, {})).status, 401);
   const res = await post("/api/login", { password: "test-password" }, {});
   assert.equal(res.status, 200);
