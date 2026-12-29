@@ -1,0 +1,96 @@
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { fakeApify } from "./fake-apify.mjs";
+import { instagramUsername, isMediaUrl, linkedinHandle, reelUrl } from "../lib/links.ts";
+
+const PORT = 3457, BASE = `http://localhost:${PORT}`;
+const apify = fakeApify();
+let app, cookie = "";
+const post = (path, body, headers = { cookie }) =>
+  fetch(BASE + path, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+
+before(async () => {
+  await apify.listen(3458);
+  app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
+    env: { ...process.env, SITE_PASSWORD: "test-password", SESSION_SECRET: "x".repeat(40), APIFY_TOKEN: "test-token", APIFY_BASE_URL: "http://localhost:3458" }, stdio: "ignore",
+  });
+  for (let i = 0; i < 60; i++) {
+    if (await fetch(`${BASE}/login`).then((r) => r.ok, () => false)) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error("The app didn't start. Run npm run build first.");
+});
+after(() => { app.kill(); apify.close(); });
+
+test("reads links and usernames", () => {
+  assert.equal(reelUrl("https://www.instagram.com/reel/Cabc_12-3/?igsh=x"), "https://www.instagram.com/reel/Cabc_12-3/");
+  assert.equal(reelUrl("instagram.com/someone/reel/Cabc123/"), "https://www.instagram.com/reel/Cabc123/");
+  assert.equal(reelUrl("https://evil.com/reel/Cabc123/"), null);
+  assert.equal(reelUrl("https://instagram.com.evil.com/reel/Cabc123/"), null);
+  assert.equal(instagramUsername("@Some.Name"), "some.name");
+  assert.equal(instagramUsername("https://www.instagram.com/some_name/?hl=en"), "some_name");
+  assert.equal(instagramUsername("https://www.instagram.com/reel/abc123/"), null);
+  assert.equal(instagramUsername("not a name"), null);
+  assert.equal(linkedinHandle("https://in.linkedin.com/in/some-name-123/details/"), "some-name-123");
+  assert.equal(linkedinHandle("in/some-name"), "some-name");
+  assert.equal(linkedinHandle("https://www.linkedin.com/company/acme"), null);
+});
+
+test("only allows Instagram and LinkedIn media servers", () => {
+  assert.ok(isMediaUrl("https://media.licdn.com/a.jpg"));
+  for (const bad of ["http://media.licdn.com/a.jpg", "https://licdn.com.evil.com/a", "https://localhost/a", "https://media.licdn.com:8443/a", "https://evil.com/?licdn.com", "file:///etc/passwd"])
+    assert.equal(isMediaUrl(bad), false, bad);
+});
+
+test("everything needs a login", async () => {
+  assert.equal((await fetch(BASE, { redirect: "manual" })).headers.get("location"), "/login");
+  for (const path of ["/api/instagram/reel", "/api/instagram/profile", "/api/instagram/stories", "/api/linkedin"]) assert.equal((await post(path, { q: "someone" }, {})).status, 401);
+  assert.equal((await fetch(`${BASE}/api/file?u=https://media.licdn.com/a.jpg`)).status, 401);
+  assert.equal((await fetch(`${BASE}/api/usage`)).status, 401);
+  assert.equal((await post("/api/linkedin", { q: "someone" }, { cookie: "session=9999999999999.bad" })).status, 401);
+  assert.equal(apify.calls.length, 0);
+});
+
+test("policy pages open without a login", async () => {
+  for (const path of ["/privacy", "/cookies", "/terms"]) assert.match(await (await fetch(BASE + path)).text(), /Designed and developed by/);
+});
+
+test("login", async () => {
+  assert.equal((await post("/api/login", { password: "wrong" }, {})).status, 401);
+  const res = await post("/api/login", { password: "test-password" }, {});
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("set-cookie"), /HttpOnly/i);
+  cookie = res.headers.get("set-cookie").split(";")[0];
+  assert.equal((await fetch(BASE, { headers: { cookie } })).status, 200);
+});
+
+test("finds a reel, a picture and a LinkedIn profile", async () => {
+  const reel = await (await post("/api/instagram/reel", { q: "instagram.com/reel/Cabc123" })).json();
+  assert.match(reel.video, /reel\.mp4$/);
+  const insta = await (await post("/api/instagram/profile", { q: "@someone" })).json();
+  assert.match(insta.picture, /hd\.jpg$/);
+  assert.equal(insta.recent.length, 6);
+  assert.equal(insta.recent[0].items.length, 3); // a carousel keeps all its pictures together
+  assert.match(insta.recent[1].items[0].video, /p1\.mp4$/);
+  const extra = await (await post("/api/instagram/stories", { q: "@someone" })).json();
+  assert.equal(extra.stories.length, 3);
+  assert.deepEqual(extra.highlights.map((h) => [h.title, h.items.length, !!h.cover]), [["Travel", 2, true], ["Food", 1, true]]);
+  const person = await (await post("/api/linkedin", { q: "linkedin.com/in/some-one" })).json();
+  assert.match(person.picture, /p\.jpg$/);
+  assert.match(person.banner, /b\.jpg$/);
+  assert.equal(person.experience[0].when, "2024-02 to Present");
+  assert.deepEqual(person.skills, ["Angular", "TypeScript"]);
+  assert.ok(apify.calls.every((c) => c.auth === "Bearer test-token" && c.url.includes("maxTotalChargeUsd=0.05")));
+  assert.deepEqual(await (await fetch(`${BASE}/api/usage`, { headers: { cookie } })).json(), { used: 0.42, limit: 5 });
+});
+
+test("explains problems", async () => {
+  assert.equal((await post("/api/instagram/reel", { q: "hello" })).status, 400);
+  assert.equal((await post("/api/linkedin", { q: "missing" })).status, 404);
+  assert.equal((await post("/api/instagram/stories", { q: "private_one" })).status, 404);
+  const none = await post("/api/linkedin", { q: "nocredit" });
+  assert.equal(none.status, 402);
+  assert.match((await none.json()).error, /free Apify credit/);
+  assert.equal((await fetch(`${BASE}/api/file?u=http://169.254.169.254/`, { headers: { cookie } })).status, 400);
+});
