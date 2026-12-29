@@ -48,11 +48,13 @@ export function linkedinHandle(input: string): string | null {
 }
 
 const MEDIA_HOSTS = ["cdninstagram.com", "fbcdn.net", "licdn.com"];
-/** The download route may only fetch from Instagram's and LinkedIn's own media servers. */
+// The LinkedIn lookup keeps its copy of the profile picture here. Only this exact server is allowed.
+const LINKEDIN_PICTURE_HOST = "s3.b2b-enrichment.com";
+/** The download route may only fetch from these media servers. */
 export function isMediaUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && !url.port && !url.username && MEDIA_HOSTS.some((h) => isHost(url, h));
+    return url.protocol === "https:" && !url.port && !url.username && (url.hostname === LINKEDIN_PICTURE_HOST || MEDIA_HOSTS.some((h) => isHost(url, h)));
   } catch {
     return false;
   }

@@ -25,7 +25,7 @@ export function fakeApify() {
       return send(201, text.includes("private_one") ? [{ username: "private_one", status: "private", stories: [], highlights: [] }]
         : [{ status: "ok", stories: [item("s1"), item("s2"), item("s3")], highlights: [{ highlightId: "h1", title: "Travel", coverImageUrl: "https://scontent.cdninstagram.com/h.jpg", items: [item("a"), item("b")] }, { highlightId: "h2", title: "Food", coverImageUrl: null, items: [item("d")] }] }, { recordType: "runSummary" }]);
     }
-    return send(201, [{ input: input.profiles[0], fullName: "Sample Person", headline: "Full stack developer", location: "Bengaluru, India", followersCount: 2300, profilePictureUrl: "https://media.licdn.com/p.jpg", coverImageUrl: "https://media.licdn.com/b.jpg", about: "Sample about text.",
+    return send(201, [{ input: input.profiles[0], fullName: "Sample Person", headline: "Full stack developer", location: "Bengaluru, India", followersCount: 2300, pictureUrl: "https://s3.b2b-enrichment.com/people/images/p.jpg?Expires=1&Signature=x%3D", coverImageUrl: "https://media.licdn.com/b.jpg", about: "Sample about text.",
       experience: [{ title: "Developer", company: "Sample Company", startDate: "2024-02", current: true }, { title: "Associate", company: "Another Company", startDate: "2022-10", endDate: "2024-02" }],
       education: [{ school: "Sample College", degree: "BTech", startYear: 2018, endYear: 2022 }], skills: ["Angular", { name: "TypeScript" }] }]);
   });

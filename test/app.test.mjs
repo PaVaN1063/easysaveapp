@@ -37,9 +37,10 @@ test("reads links and usernames", () => {
   assert.equal(linkedinHandle("https://www.linkedin.com/company/acme"), null);
 });
 
-test("only allows Instagram and LinkedIn media servers", () => {
+test("only allows known media servers", () => {
   assert.ok(isMediaUrl("https://media.licdn.com/a.jpg"));
-  for (const bad of ["http://media.licdn.com/a.jpg", "https://licdn.com.evil.com/a", "https://localhost/a", "https://media.licdn.com:8443/a", "https://evil.com/?licdn.com", "file:///etc/passwd"])
+  assert.ok(isMediaUrl("https://s3.b2b-enrichment.com/people/images/a.jpg?Expires=1&Signature=x%3D"));
+  for (const bad of ["http://media.licdn.com/a.jpg", "https://licdn.com.evil.com/a", "https://localhost/a", "https://media.licdn.com:8443/a", "https://evil.com/?licdn.com", "https://other.b2b-enrichment.com/a.jpg", "https://s3.b2b-enrichment.com.evil.com/a.jpg", "file:///etc/passwd"])
     assert.equal(isMediaUrl(bad), false, bad);
 });
 
@@ -78,7 +79,7 @@ test("finds a reel, a picture and a LinkedIn profile", async () => {
   assert.equal(extra.stories.length, 3);
   assert.deepEqual(extra.highlights.map((h) => [h.title, h.items.length, !!h.cover]), [["Travel", 2, true], ["Food", 1, true]]);
   const person = await (await post("/api/linkedin", { q: "linkedin.com/in/some-one" })).json();
-  assert.match(person.picture, /p\.jpg$/);
+  assert.match(person.picture, /^https:\/\/s3\.b2b-enrichment\.com\/.*p\.jpg/);
   assert.match(person.banner, /b\.jpg$/);
   assert.equal(person.experience[0].when, "2024-02 to Present");
   assert.deepEqual(person.skills, ["Angular", "TypeScript"]);
