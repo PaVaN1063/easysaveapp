@@ -13,7 +13,7 @@ const post = (path, body, headers = { cookie }) =>
 before(async () => {
   await apify.listen(3458);
   app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
-    env: { ...process.env, SITE_PASSWORD: "test-password", SESSION_SECRET: "x".repeat(40), APIFY_TOKEN: "test-token", APIFY_BASE_URL: "http://localhost:3458" }, stdio: "ignore",
+    env: { ...process.env, SITE_PASSWORD: "test-password", PASSWORD_HINT: "sample", SESSION_SECRET: "x".repeat(40), APIFY_TOKEN: "test-token", APIFY_BASE_URL: "http://localhost:3458" }, stdio: "ignore",
   });
   for (let i = 0; i < 60; i++) {
     if (await fetch(`${BASE}/login`).then((r) => r.ok, () => false)) return;
@@ -57,6 +57,7 @@ test("policy pages open without a login", async () => {
 });
 
 test("login", async () => {
+  assert.match(await (await fetch(`${BASE}/login`)).text(), /Hint: (<!-- -->)?sample/);
   assert.equal((await post("/api/login", { password: "wrong" }, {})).status, 401);
   const res = await post("/api/login", { password: "test-password" }, {});
   assert.equal(res.status, 200);

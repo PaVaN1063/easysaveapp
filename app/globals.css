@@ -142,6 +142,7 @@ button{cursor:pointer}
 .password button{position:absolute;top:5px;right:6px;width:48px;height:48px;border:0;border-radius:12px;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center}
 .password button:hover{color:var(--ink)}
 .password.wrong{animation:shake .4s ease}.password.wrong input{border-color:#C4122F}
+.field-hint{font-size:14px;color:var(--muted)}
 .field-error{color:#B0102A;font-size:15px}
 .login-btn{min-height:58px;border-radius:16px;background:var(--dark);font-size:17px}
 .login-btn .icon{transition:transform .25s var(--out)}.login-btn:hover .icon{transform:translateX(4px)}

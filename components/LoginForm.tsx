@@ -5,7 +5,7 @@ import Icon from "./Icon";
 import Logo from "./Logo";
 import Wall from "./Wall";
 
-export default function LoginForm() {
+export default function LoginForm({ hint }: { hint?: string }) {
   const [error, setError] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const [visible, setVisible] = useState(false);
@@ -41,9 +41,10 @@ export default function LoginForm() {
             <label htmlFor="password">Password</label>
             <div className={`password ${error ? "wrong" : ""}`}>
               <input id="password" name="password" type={visible ? "text" : "password"} autoComplete="current-password" required
-                aria-invalid={!!error} aria-describedby={error ? "login-error" : undefined} onChange={() => error && setError("")} />
+                aria-invalid={!!error} aria-describedby={[error && "login-error", hint && "login-hint"].filter(Boolean).join(" ") || undefined} onChange={() => error && setError("")} />
               <button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? "Hide password" : "Show password"}><Icon name={visible ? "eyeOff" : "eye"} size={22} /></button>
             </div>
+            {hint && <p id="login-hint" className="field-hint">Hint: {hint}</p>}
             {error && <p id="login-error" className="field-error" role="alert">{error}</p>}
           </div>
           <button className={`btn login-btn ${state}`} disabled={state !== "idle"}>

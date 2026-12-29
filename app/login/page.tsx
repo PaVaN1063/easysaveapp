@@ -4,5 +4,5 @@ import LoginForm from "@/components/LoginForm";
 
 export default async function Login() {
   if (await isSignedIn()) redirect("/");
-  return <LoginForm />;
+  return <LoginForm hint={process.env.PASSWORD_HINT?.trim()} />;
 }
