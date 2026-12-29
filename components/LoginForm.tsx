@@ -41,10 +41,10 @@ export default function LoginForm({ hint }: { hint?: string }) {
             <label htmlFor="password">Password</label>
             <div className={`password ${error ? "wrong" : ""}`}>
               <input id="password" name="password" type={visible ? "text" : "password"} autoComplete="current-password" required
-                aria-invalid={!!error} aria-describedby={[error && "login-error", hint && "login-hint"].filter(Boolean).join(" ") || undefined} onChange={() => error && setError("")} />
+                aria-invalid={!!error} aria-describedby={error ? "login-error" : undefined} onChange={() => error && setError("")} />
               <button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? "Hide password" : "Show password"}><Icon name={visible ? "eyeOff" : "eye"} size={22} /></button>
             </div>
-            {hint && <p id="login-hint" className="field-hint">Hint: {hint}</p>}
+            {hint && <details className="hint"><summary><Icon name="next" size={16} />Hint</summary><p>{hint}</p></details>}
             {error && <p id="login-error" className="field-error" role="alert">{error}</p>}
           </div>
           <button className={`btn login-btn ${state}`} disabled={state !== "idle"}>
