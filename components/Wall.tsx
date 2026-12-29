@@ -6,7 +6,7 @@ const COLUMNS = [
   ["photo blue", "reel ink", "photo orange", "card"],
   ["card", "reel pink", "photo sky", "reel blue"],
 ];
-function Tile({ kind }: { kind: string }) {
+export function Tile({ kind }: { kind: string }) {
   if (kind === "card") return <div className="tile card-tile"><i /><b /><b /><b /></div>;
   return <div className={`tile ${kind}`}><Icon name={kind.startsWith("reel") ? "play" : "person"} size={kind.startsWith("reel") ? 34 : 52} /></div>;
 }

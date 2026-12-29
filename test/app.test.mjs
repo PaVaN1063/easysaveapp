@@ -57,6 +57,14 @@ test("policy pages open without a login", async () => {
   for (const path of ["/privacy", "/cookies", "/terms"]) assert.match(await (await fetch(BASE + path)).text(), /Designed and developed by/);
 });
 
+test("has a splash screen and can be added to the home screen", async () => {
+  const page = await (await fetch(`${BASE}/login`)).text();
+  assert.equal(page.match(/class="splash-letter"/g).length, 7); // every letter except the arrow
+  const manifest = await (await fetch(`${BASE}/manifest.webmanifest`)).json();
+  assert.equal(manifest.display, "standalone");
+  for (const icon of manifest.icons) assert.equal((await fetch(BASE + icon.src)).headers.get("content-type"), "image/png");
+});
+
 test("login", async () => {
   assert.match(await (await fetch(`${BASE}/login`)).text(), /<details class="hint">.*Hint<\/summary><p>sample<\/p>/);
   assert.equal((await post("/api/login", { password: "wrong" }, {})).status, 401);
