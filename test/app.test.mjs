@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { fakeApify } from "./fake-apify.mjs";
 import { AudioJoiner, RATE, clock, frameSize } from "../lib/join-audio.ts";
+import { KB, cropOf, fitBytes, fitSize, minZoom, moveView, padJpeg } from "../lib/photo.ts";
 import { instagramUsername, isMediaUrl, linkedinHandle, reelUrl } from "../lib/links.ts";
 
 const PORT = 3457, BASE = `http://localhost:${PORT}`;
@@ -72,6 +73,37 @@ test("picks the size of the merged video", () => {
   assert.deepEqual(frameSize(2160, 3840), { width: 1080, height: 1920 });
   assert.deepEqual(frameSize(481, 853), { width: 482, height: 854 }); // H.264 needs even numbers
   assert.equal(clock(72.4), "1:12");
+});
+
+test("makes a photo file exactly the size asked for", async () => {
+  const jpeg = (n) => { const d = new Uint8Array(n).fill(7); d.set([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0]); d.set([0xff, 0xd9], n - 2); return d; };
+  for (const gap of [0, 4, 5, 64_999, 65_000, 65_001, 65_003, 65_004, 200_001]) {
+    const out = padJpeg(jpeg(500), 500 + gap);
+    assert.equal(out.length, 500 + gap);
+    let at = 20, comments = 0; // every added part must be a complete comment, and the photo must follow
+    while (out[at] === 0xff && out[at + 1] === 0xfe) { at += 2 + out[at + 2] * 256 + out[at + 3]; comments++; }
+    assert.equal(comments > 0, gap > 0);
+    assert.deepEqual(out.slice(at), jpeg(500).slice(20));
+  }
+  const encode = async (q) => jpeg(Math.round(3000 + 90_000 * q ** 2));
+  for (const kb of [4, 20, 50, 56, 100, 250]) assert.equal((await fitBytes(encode, kb * KB)).data.length, kb * 1000);
+  assert.ok((await fitBytes(encode, 50 * KB)).quality > 0.68);
+  assert.deepEqual(await fitBytes(encode, 2 * KB), { smallest: 3036 });
+});
+
+test("crops a photo inside its frame", () => {
+  const photo = { width: 4000, height: 3000 }, passport = { width: 413, height: 531 };
+  const middle = cropOf(photo, passport, { zoom: 1, x: 0.5, y: 0.5 });
+  assert.equal(Math.round(middle.height), 3000);
+  assert.equal(Math.round(middle.left + middle.width / 2), 2000);
+  const edge = moveView(photo, passport, { zoom: 1, x: 0.5, y: 0.5 }, 99_999, 99_999);
+  const last = cropOf(photo, passport, edge);
+  assert.equal(Math.round(last.left + last.width), 4000);
+  const whole = cropOf(photo, passport, { zoom: minZoom(photo, passport), x: 0, y: 0 });
+  assert.equal(Math.round(whole.width), 4000);
+  assert.ok(whole.top < 0); // white above and below
+  const big = fitSize({ width: 9000, height: 6000 });
+  assert.ok(big.width * big.height <= 16_000_000);
 });
 
 test("everything needs a login", async () => {
