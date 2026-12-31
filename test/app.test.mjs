@@ -101,6 +101,7 @@ test("login", async () => {
   const res = await post("/api/login", { password: "test-password" }, {});
   assert.equal(res.status, 200);
   assert.match(res.headers.get("set-cookie"), /HttpOnly/i);
+  assert.match(res.headers.get("set-cookie"), /SameSite=lax/i); // stays signed in when opened from another app
   cookie = res.headers.get("set-cookie").split(";")[0];
   assert.equal((await fetch(BASE, { headers: { cookie } })).status, 200);
 });

@@ -9,8 +9,9 @@ export async function POST(request: Request) {
     await new Promise((done) => setTimeout(done, 1000)); // slows down guessing
     return Response.json({ error: "Wrong password." }, { status: 401 });
   }
+  // "lax" and not "strict": with strict, opening the site from another app or a link shows the login page again.
   (await cookies()).set(COOKIE, newSession(), {
-    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: MAX_AGE,
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: MAX_AGE,
   });
   return Response.json({ ok: true });
 }
