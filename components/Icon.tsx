@@ -15,7 +15,6 @@ const PATHS = {
   down: "M12 5v14M6 13l6 6 6-6",
   plus: "M12 5v14M5 12h14",
   redo: "M4 5v5h5M4.500 10a8 8 0 1 1-.5 4",
-  share: "M12 15V4M8 8l4-4 4 4M6 12v8h12v-8",
   person: "M12 4.500a3.800 3.800 0 1 0 0 7.600 3.800 3.800 0 1 0 0-7.600zM4.500 20c.9-3.700 3.700-5.500 7.500-5.500s6.600 1.800 7.500 5.500",
 };
 export default function Icon({ name, size = 20 }: { name: keyof typeof PATHS; size?: number }) {
