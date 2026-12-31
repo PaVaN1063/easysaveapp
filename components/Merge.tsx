@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Clip } from "@/lib/merge";
 import { clock } from "@/lib/join-audio";
+import { canSaveToGallery, saveFile } from "@/lib/save";
 import Icon from "./Icon";
 
 const COLORS = ["#FF5F2E", "#0A66C2", "#D6246E", "#2A3246", "#C93A2E", "#0B6E75"];
@@ -10,12 +11,6 @@ const megabytes = (bytes: number) => (bytes < 1e6 ? "under 1 MB" : `${Math.round
 const shape = (c: Clip) => (c.width === c.height ? "square" : c.width > c.height ? "horizontal" : "vertical");
 const plural = (n: number) => `${n} ${n === 1 ? "clip" : "clips"}`;
 type Done = { url: string; file: File };
-function download({ url, file }: Done) {
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = file.name;
-  link.click();
-}
 
 /** Joins videos from the phone or PC into one. Everything happens on the device. */
 export default function Merge() {
@@ -27,7 +22,7 @@ export default function Merge() {
   const [saved, setSaved] = useState(false);
   const [dragged, setDragged] = useState<number | null>(null);
   const [over, setOver] = useState(false);
-  const [canShare, setCanShare] = useState(false);
+  const [gallery, setGallery] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const job = useRef<AbortController | null>(null);
 
@@ -77,7 +72,7 @@ export default function Merge() {
         if (percent !== shown) { shown = percent; setProgress({ done, clip }); }
       }, controller.signal);
       const file = new File([blob], "easysave-merged.mp4", { type: "video/mp4" });
-      setCanShare(matchMedia("(pointer:coarse)").matches && !!navigator.canShare?.({ files: [file] }));
+      setGallery(canSaveToGallery(file));
       setResult({ url: URL.createObjectURL(blob), file });
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -90,16 +85,8 @@ export default function Merge() {
       if (job.current === controller) setProgress(null);
     }
   }
-  /** Phones save through their own share panel, which has the gallery. Everywhere else it is a normal download. */
   async function save() {
-    if (!result) return;
-    try {
-      if (canShare) await navigator.share({ files: [result.file] });
-      else download(result);
-    } catch (error) {
-      if ((error as Error).name === "AbortError") return; // the panel was closed without saving
-      download(result);
-    }
+    if (!result || !(await saveFile(result.file))) return;
     setSaved(true);
     setTimeout(() => setSaved(false), 2200);
   }
@@ -135,7 +122,7 @@ export default function Merge() {
 
       {idle && clips.length === 0 && (
         <>
-          <button type="button" className={`m-pick grow ${over ? "over" : ""}`} onClick={choose} disabled={reading} {...dropZone}>
+          <button type="button" className={`pick m-pick grow ${over ? "over" : ""}`} onClick={choose} disabled={reading} {...dropZone}>
             <span className="m-fan" aria-hidden="true"><i /><i><Icon name="plus" size={30} /></i><i /></span>
             <span aria-live="polite"><b>{reading ? "Reading your clips" : "Choose video clips"}</b>
               <span className="muted">{reading ? "This takes a moment." : <>Pick two or more<span className="m-desk">, or drop them here</span>.</>}</span></span>
@@ -186,7 +173,7 @@ export default function Merge() {
           <video className="media m-video grow" src={result.url} controls playsInline style={{ aspectRatio: `${clips[0].width}/${clips[0].height}` }} />
           <div className="details">
             <div><h2>Your video is ready</h2><p className="muted">{plural(clips.length)} joined, {clock(total)}, {megabytes(result.file.size)}, MP4</p></div>
-            <button type="button" className={`btn wide ${saved ? "done" : ""}`} onClick={save}><Icon name={saved ? "check" : "download"} />{saved ? "Saved" : canShare ? "Save to gallery" : "Download video"}</button>
+            <button type="button" className={`btn wide ${saved ? "done" : ""}`} onClick={save}><Icon name={saved ? "check" : "download"} />{saved ? "Saved" : gallery ? "Save to gallery" : "Download video"}</button>
             <button type="button" className="btn plain m-wide" onClick={() => setResult(null)}><Icon name="back" />Change the order</button>
             <button type="button" className="btn plain m-wide" onClick={restart}><Icon name="redo" />Merge other clips</button>
           </div>

@@ -1,6 +1,6 @@
 # EasySave
 
-A personal site for viewing Instagram profiles, downloading reels, viewing LinkedIn profiles, and merging video clips. YouTube is turned off for now.
+A personal site for viewing Instagram profiles, downloading reels, viewing LinkedIn profiles, merging video clips, and resizing photos. YouTube is turned off for now.
 
 ## Run it on your PC
 
@@ -25,6 +25,14 @@ Import the repository in Vercel. Add `SITE_PASSWORD`, `SESSION_SECRET` and `APIF
 ### Merge clips
 
 Videos are joined in the browser with [Mediabunny](https://mediabunny.dev) (MPL-2.0), so nothing is uploaded and it costs nothing. The result is an MP4 (H.264 and AAC) in the shape of the first clip, up to 1080p and 60 frames a second. `lib/merge.ts` joins the pictures and `lib/join-audio.ts` joins the sound. It needs a recent Chrome, Edge or Safari, and very long videos may run out of memory on a phone.
+
+### Photo resizer
+
+Crops a photo and saves it as a JPG at an exact size, for example 413 × 531 pixels and 50 KB. `lib/photo.ts` looks for the best quality that fits, then fills the last bytes with empty comments, so the file is exactly that size and the picture doesn't change. 1 KB is 1,000 bytes. This also runs on the device.
+
+### Adding a tool
+
+Add it to `TABS` in `components/Toolkit.tsx`. With `extra: true` it goes behind the More tab on phones. Keep three tools on the bar.
 
 ### Good to know
 
