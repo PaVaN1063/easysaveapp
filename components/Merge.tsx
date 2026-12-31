@@ -10,6 +10,12 @@ const megabytes = (bytes: number) => (bytes < 1e6 ? "under 1 MB" : `${Math.round
 const shape = (c: Clip) => (c.width === c.height ? "square" : c.width > c.height ? "horizontal" : "vertical");
 const plural = (n: number) => `${n} ${n === 1 ? "clip" : "clips"}`;
 type Done = { url: string; file: File };
+function download({ url, file }: Done) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = file.name;
+  link.click();
+}
 
 /** Joins videos from the phone or PC into one. Everything happens on the device. */
 export default function Merge() {
@@ -83,6 +89,19 @@ export default function Merge() {
       lock?.release().catch(() => {});
       if (job.current === controller) setProgress(null);
     }
+  }
+  /** Phones save through their own share panel, which has the gallery. Everywhere else it is a normal download. */
+  async function save() {
+    if (!result) return;
+    try {
+      if (canShare) await navigator.share({ files: [result.file] });
+      else download(result);
+    } catch (error) {
+      if ((error as Error).name === "AbortError") return; // the panel was closed without saving
+      download(result);
+    }
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2200);
   }
   function restart() { setResult(null); setClips([]); setErrors([]); setSaved(false); }
 
@@ -167,9 +186,7 @@ export default function Merge() {
           <video className="media m-video grow" src={result.url} controls playsInline style={{ aspectRatio: `${clips[0].width}/${clips[0].height}` }} />
           <div className="details">
             <div><h2>Your video is ready</h2><p className="muted">{plural(clips.length)} joined, {clock(total)}, {megabytes(result.file.size)}, MP4</p></div>
-            <a className={`btn wide ${saved ? "done" : ""}`} href={result.url} download={result.file.name} onClick={() => { setSaved(true); setTimeout(() => setSaved(false), 2200); }}>
-              <Icon name={saved ? "check" : "download"} />{saved ? "Download started" : "Download video"}</a>
-            {canShare && <button type="button" className="btn plain m-wide" onClick={() => navigator.share({ files: [result.file] }).catch(() => {})}><Icon name="share" />Share or save to Photos</button>}
+            <button type="button" className={`btn wide ${saved ? "done" : ""}`} onClick={save}><Icon name={saved ? "check" : "download"} />{saved ? "Saved" : canShare ? "Save to gallery" : "Download video"}</button>
             <button type="button" className="btn plain m-wide" onClick={() => setResult(null)}><Icon name="back" />Change the order</button>
             <button type="button" className="btn plain m-wide" onClick={restart}><Icon name="redo" />Merge other clips</button>
           </div>
