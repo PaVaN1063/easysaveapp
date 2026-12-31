@@ -13,6 +13,8 @@ export default function Privacy() {
       <p>The site has no database. It does not store your searches, results or downloads, and it has no ads or visitor tracking.</p>
       <h2>What happens when you search</h2>
       <p>The link or username you enter goes to Apify, a data service, which looks up public information on Instagram or LinkedIn. Apify may keep a record of the lookup under its own privacy policy. Pictures and videos pass through this site to your device and are not saved here.</p>
+      <h2>What happens when you merge clips</h2>
+      <p>Your clips are joined on your own device. They are never uploaded.</p>
       <h2>Hosting</h2>
       <p>The site runs on Vercel, which may log technical details such as IP address, time and page for security.</p>
       <h2>Other people&apos;s information</h2>

@@ -2,6 +2,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { fakeApify } from "./fake-apify.mjs";
+import { AudioJoiner, RATE, clock, frameSize } from "../lib/join-audio.ts";
 import { instagramUsername, isMediaUrl, linkedinHandle, reelUrl } from "../lib/links.ts";
 
 const PORT = 3457, BASE = `http://localhost:${PORT}`;
@@ -42,6 +43,35 @@ test("only allows known media servers", () => {
   assert.ok(isMediaUrl("https://s3.b2b-enrichment.com/people/images/a.jpg?Expires=1&Signature=x%3D"));
   for (const bad of ["http://media.licdn.com/a.jpg", "https://licdn.com.evil.com/a", "https://localhost/a", "https://media.licdn.com:8443/a", "https://evil.com/?licdn.com", "https://other.b2b-enrichment.com/a.jpg", "https://s3.b2b-enrichment.com.evil.com/a.jpg", "file:///etc/passwd"])
     assert.equal(isMediaUrl(bad), false, bad);
+});
+
+test("joins sound recorded at different rates, with silence for silent clips", async () => {
+  const out = [];
+  const joiner = new AudioJoiner(async (left, _right, frame) => { assert.equal(frame, out.length); out.push(...left); });
+  const tone = async (rate, seconds) => {
+    // Sent in small uneven pieces, the way a browser decodes it.
+    for (let from = 0, n = 1024; from < rate * seconds; from += n) {
+      const data = Float32Array.from({ length: Math.min(n, rate * seconds - from) }, (_, i) => Math.sin((2 * Math.PI * 100 * (from + i)) / rate));
+      await joiner.add({ left: data, right: data, rate, time: from / rate });
+    }
+  };
+  await joiner.startClip(0, 1); await tone(44100, 1); await joiner.endClip();
+  await joiner.startClip(1, 1.5); await joiner.endClip(); // no sound
+  await joiner.startClip(1.5, 2.5); await tone(22050, 2); await joiner.endClip(); // sound longer than the picture
+  await joiner.finish();
+  assert.equal(out.length, 2.5 * RATE);
+  const wave = (frame) => Math.sin((2 * Math.PI * 100 * frame) / RATE);
+  for (let i = 0; i < RATE - 5; i += 1) assert.ok(Math.abs(out[i] - wave(i)) < 0.001, `click at ${i}`);
+  assert.ok(out.slice(RATE, 1.5 * RATE).every((v) => v === 0));
+  for (let i = 0; i < RATE - 5; i += 1) assert.ok(Math.abs(out[1.5 * RATE + i] - wave(i)) < 0.001, `click at ${i} in clip 3`);
+});
+
+test("picks the size of the merged video", () => {
+  assert.deepEqual(frameSize(1080, 1920), { width: 1080, height: 1920 });
+  assert.deepEqual(frameSize(3840, 2160), { width: 1920, height: 1080 });
+  assert.deepEqual(frameSize(2160, 3840), { width: 1080, height: 1920 });
+  assert.deepEqual(frameSize(481, 853), { width: 482, height: 854 }); // H.264 needs even numbers
+  assert.equal(clock(72.4), "1:12");
 });
 
 test("everything needs a login", async () => {
