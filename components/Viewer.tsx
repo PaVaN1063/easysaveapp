@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { amount, percent } from "@/lib/fetch-file";
 import { fileUrl } from "@/lib/file-url";
 import type { Media } from "@/lib/shape";
 import Icon from "./Icon";
+import { useDownload } from "./useDownload";
 
 export type View = { title: string; name: string; items: Media[]; start?: number };
 
@@ -14,6 +16,10 @@ export default function Viewer({ view, onClose }: { view: View; onClose: () => v
   const { items, title, name } = view;
   const item = items[index], many = items.length > 1;
   const source = item.video ?? item.image!;
+  const { state, start, cancel } = useDownload(source, many ? `${name}-${index + 1}` : name);
+  const loading = state.step === "loading" ? state.progress : null;
+  const note = loading ? (loading.got ? `Downloading ${percent(loading) ?? ""}${loading.total ? "%, " : " "}${amount(loading)}` : "Starting download")
+    : state.step === "ready" ? "Downloaded. Tap the arrow to save it." : state.step === "done" ? "Saved" : state.step === "failed" ? state.message : "";
 
   useEffect(() => dialog.current?.showModal(), []);
   function move(step: number) {
@@ -27,8 +33,9 @@ export default function Viewer({ view, onClose }: { view: View; onClose: () => v
       onKeyDown={(e) => { if (e.key === "ArrowLeft") move(-1); if (e.key === "ArrowRight") move(1); }}
       onClick={(e) => { if (e.target === e.currentTarget || (e.target as Element).classList.contains("stage")) dialog.current?.close(); }}>
       <div className="preview-bar">
-        <div><b>{title}</b><span>{[many && `${index + 1} of ${items.length}`, size].filter(Boolean).join(", ")}</span></div>
-        <a className="round-btn" href={fileUrl(source, many ? `${name}-${index + 1}` : name)} download aria-label={item.video ? "Download video" : "Download picture"}><Icon name="download" size={22} /></a>
+        <div><b>{title}</b><span role="status">{note || [many && `${index + 1} of ${items.length}`, size].filter(Boolean).join(", ")}</span></div>
+        <button type="button" className={`round-btn get ${state.step}`} style={loading ? { "--got": `${percent(loading) ?? 25}%` } as React.CSSProperties : undefined} onClick={loading ? cancel : start}
+          aria-label={loading ? "Cancel download" : state.step === "ready" ? "Save to gallery" : item.video ? "Download video" : "Download picture"}><Icon name={loading ? "close" : state.step === "done" ? "check" : "download"} size={loading ? 18 : 22} /></button>
         <button type="button" className="round-btn" onClick={() => dialog.current?.close()} aria-label="Close preview"><Icon name="close" size={22} /></button>
       </div>
       <div className="stage">

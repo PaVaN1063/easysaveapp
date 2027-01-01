@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { fakeApify } from "./fake-apify.mjs";
 import { AudioJoiner, RATE, clock, frameSize } from "../lib/join-audio.ts";
 import { KB, cropOf, fitBytes, fitSize, minZoom, moveView, padJpeg } from "../lib/photo.ts";
+import { amount, fetchFile, percent } from "../lib/fetch-file.ts";
 import { instagramUsername, isMediaUrl, linkedinHandle, reelUrl } from "../lib/links.ts";
 
 const PORT = 3457, BASE = `http://localhost:${PORT}`;
@@ -104,6 +105,22 @@ test("crops a photo inside its frame", () => {
   assert.ok(whole.top < 0); // white above and below
   const big = fitSize({ width: 9000, height: 6000 });
   assert.ok(big.width * big.height <= 16_000_000);
+});
+
+test("reports download progress and notices a broken download", async (t) => {
+  const reply = (chunks, headers, status = 200) => new Response(new ReadableStream({ start(c) { chunks.forEach((n) => c.enqueue(new Uint8Array(n))); c.close(); } }), { status, headers });
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const get = (response, seen = []) => { globalThis.fetch = async () => response; return fetchFile("/x", "reel", (p) => seen.push(percent(p)), new AbortController().signal); };
+  const seen = [];
+  const file = await get(reply([250, 250, 500], { "content-type": "video/mp4", "content-length": "1000" }), seen);
+  assert.deepEqual(seen, [0, 25, 50, 100]);
+  assert.equal(file.name, "reel.mp4");
+  assert.equal(file.size, 1000);
+  await assert.rejects(get(reply([400], { "content-type": "video/mp4", "content-length": "1000" })), /halfway/);
+  await assert.rejects(get(reply([5], {}, 502)), /expired/);
+  assert.equal(percent({ got: 10, total: 0 }), null);
+  assert.equal(amount({ got: 4_400_000, total: 9_700_000 }), "4.4 of 9.7 MB");
 });
 
 test("everything needs a login", async () => {

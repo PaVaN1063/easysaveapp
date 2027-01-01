@@ -1,18 +1,30 @@
 "use client";
 import { useState } from "react";
+import { amount, percent } from "@/lib/fetch-file";
 import { fileUrl as file } from "@/lib/file-url";
 import type { Entry, InstagramProfile, LinkedInProfile, Reel } from "@/lib/shape";
 import Icon from "./Icon";
 import Picture from "./Picture";
+import { useDownload } from "./useDownload";
 
 const count = (n: number | null) => (n === null ? "–" : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n));
 
 function Save({ url, name, children }: { url: string; name: string; children: string }) {
-  const [started, setStarted] = useState(false);
+  const { state, start, cancel } = useDownload(url, name);
+  const loading = state.step === "loading" ? state.progress : null;
+  const done = loading && percent(loading);
   return (
-    <a className={`btn wide ${started ? "done" : ""}`} href={file(url, name)} download onClick={() => { setStarted(true); setTimeout(() => setStarted(false), 3000); }}>
-      <Icon name={started ? "check" : "download"} /><span aria-live="polite">{started ? "Started" : children}</span>
-    </a>
+    <div className="save">
+      <button type="button" className={`btn wide save-btn ${state.step}`} onClick={start} aria-disabled={!!loading}>
+        {loading && <i className={done === null ? "save-bar unknown" : "save-bar"} style={done === null ? undefined : { width: `${done}%` }} aria-hidden="true" />}
+        <Icon name={state.step === "done" ? "check" : "download"} />
+        <span>{loading ? (done === null || !loading.got ? "Starting download" : `Downloading ${done}%`) : { idle: children, ready: "Save to gallery", done: "Saved", failed: "Try again" }[state.step as "idle"]}</span>
+      </button>
+      {loading && <p className="save-note muted small"><span>{loading.got ? amount(loading) : "Connecting"}</span><button type="button" onClick={cancel}>Cancel</button></p>}
+      {state.step === "ready" && <p className="save-note muted small">Downloaded. Tap once more to save it.</p>}
+      {state.step === "failed" && <p className="field-error">{state.message}</p>}
+      <span className="sr" role="status">{loading ? "Downloading" : state.step === "ready" ? "Downloaded. Tap once more to save it." : state.step === "done" ? "Saved" : state.step === "failed" ? state.message : ""}</span>
+    </div>
   );
 }
 
