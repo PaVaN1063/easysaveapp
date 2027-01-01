@@ -229,6 +229,18 @@ button{cursor:pointer}
 .p-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .p-save{display:flex;flex-direction:column;gap:10px;text-align:center}
 
+/* Download progress */
+.save{display:flex;flex-direction:column;gap:8px;width:100%}
+.save-btn{position:relative;overflow:hidden;isolation:isolate;font-variant-numeric:tabular-nums}.save-btn.done{background:#0B7A4B}.save-btn.loading{background:#3A4254;cursor:default;transform:none}
+.save-btn svg,.save-btn span{position:relative}
+.save-bar{position:absolute;inset:0 auto 0 0;z-index:-1;background:var(--accent);transition:width .25s linear}
+.save-bar.unknown{width:35%;animation:save-slide 1.1s ease-in-out infinite alternate}
+.save-note{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:32px;font-variant-numeric:tabular-nums}
+.save-note button{min-height:32px;padding:0 4px;border:0;background:none;color:var(--ink);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.round-btn.get.loading{background:radial-gradient(closest-side,#11141C 80%,transparent 82%),conic-gradient(#fff var(--got),#4A5365 0)}.round-btn.get.ready{background:#fff;color:#11141C}.round-btn.get.done{background:#0B7A4B}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@keyframes save-slide{from{left:0}to{left:65%}}
+
 @keyframes fall{from{transform:translateY(-50%)}to{transform:none}}
 @keyframes sheet{from{transform:translateY(60px);opacity:0}}
 @keyframes fade{from{opacity:0}}
